@@ -46,7 +46,7 @@ Further description of the components of the figure above:
 
 **10. Tasks**  
 
-• Assets and exports from GEE will show up under the "Tasks" (10.) tab when uploading to show progress. 
+• Assets and exports from GEE will show up under the "Tasks" tab when uploading to show progress. 
 
 **11. Console** 
 

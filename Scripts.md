@@ -1,4 +1,3 @@
-'''javascript
 ## 01_search_and_display ##
 
     /** START AND END DATES (SELECT TIME PERIODS THAT YOU WANT THE DATA FOR) **/ 
@@ -231,4 +230,3 @@
       scale: 30,
       region: geometry
     });
-'''

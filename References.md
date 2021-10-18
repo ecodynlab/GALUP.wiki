@@ -1,9 +1,9 @@
 Here are the references used in the workshop.
 
-### Module 1: ###
+### Module 1 ###
 1. Remote Sensing and Image Interpretation, 7th Edition, Lillesand, Kieffer, Chipman
 
-### Module 3: ###
+### Module 3 ###
 1. “Measuring Vegetation (Ndvi &amp; Evi).” NASA, NASA, https://earthobservatory.nasa.gov/features/MeasuringVegetation/measuring_vegetation_2.php. 
 2. “Measuring Vegetation (Ndvi &amp; Evi).” NASA, NASA, https://earthobservatory.nasa.gov/features/MeasuringVegetation/measuring_vegetation_4.php. 
 3. “Landsat Surface Reflectance-Derived Spectral Indices.” Landsat Soil Adjusted Vegetation Index, https://www.usgs.gov/core-science-systems/nli/landsat/landsat-soil-adjusted-vegetation-index. 

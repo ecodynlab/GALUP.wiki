@@ -230,3 +230,160 @@
       scale: 30,
       region: geometry
     });
+
+## 06_indices_images ##
+    // select image collection and dates of interest
+    var imgColl = 'LANDSAT/LC08/C01/T1_SR';
+    var stDate = '2018-01-01';
+    var enDate = '2019-01-01';
+    
+    //select the indices of interest
+    //options: 'evi','ndvi','msavi','savi','vari','ndsi','mndwi','ndmi','msi','ndbi'
+    var ind1 = 'evi'; //change to first index of interest
+    var ind2 = 'ndvi'; //change to second index of interest
+    
+    
+    // Select region of interest
+    var REG_CE = geometry;
+    
+    
+    var CLOUDCOV = 50;
+    var YEAR = 2019;
+    
+    /** ############################### DEFAULTS  ############################### **/
+    // DATES
+    var stSEAS1 = YEAR+0+'-01-01'; // RABI Start
+    var enSEAS1 = YEAR+0+'-12-31'; // RABI End
+    //var stSEAS2 = YEAR+0+'-06-01'; // KHARIF Start
+    //var enSEAS2 = YEAR+0+'-10-30'; // KHARIF End
+    
+    // IMAGE SOURCES
+    var IMG_L5 = 'LANDSAT/LT05/C01/T1_SR'; // FOR 2000 - 2012
+    var IMG_L7 = 'LANDSAT/LE07/C01/T1_SR'; // FOR 2000 - 2012
+    var IMG_L8 = 'LANDSAT/LC08/C01/T1_SR'; // FOR 2017 - 2019
+    var imgColls = [IMG_L5, IMG_L7, IMG_L8];
+    
+    /** ############################### FUNCTIONS ############################### **/
+    
+    var getQABits = function(image, start, end, newName) {
+    // Compute the bits we need to extract.
+    var pattern = 0;
+    for (var i = start; i <= end; i++) {
+       pattern += Math.pow(2, i);
+    }
+    // Return a single band image of the extracted QA bits, giving the band
+    // a new name.
+    return image.select([0], [newName])
+                  .bitwiseAnd(pattern)
+                  .rightShift(start);
+    };
+    // Function to mask out cloudy pixels.
+    var cloud_shadows = function(image) {
+      // Select the QA band.
+      var QA = image.select(['pixel_qa']);
+      // Get the internal_cloud_algorithm_flag bit.
+      return getQABits(QA, 3,3, 'cloud_shadows').eq(0);
+      // Return an image masking out cloudy areas.
+    };
+    // Function to mask out cloudy pixels.
+    var clouds = function(image) {
+      // Select the QA band.
+      var QA = image.select(['pixel_qa']);
+      // Get the internal_cloud_algorithm_flag bit.
+      return getQABits(QA, 5,5, 'Cloud').eq(0);
+      // Return an image masking out cloudy areas.
+    };
+    // Function to apply masks
+    var maskClouds = function(image) {
+      var cs = cloud_shadows(image);
+      var c = clouds(image);
+      image = image.updateMask(cs);
+      return image.updateMask(c);
+    };
+    
+    var getLSAT = function(imgColl,REG_CE,stDate,enDate) {
+        var IMG_SR=ee.ImageCollection(imgColl)
+        .filterDate(stDate, enDate) // Filter images to dates we require
+        .filterBounds(REG_CE) //Filter image footprints to those that intersect rectangle
+        .map(function(image){return image.clip(REG_CE)}) // Clip images to rectangle
+        .filterMetadata('CLOUD_COVER','less_than',CLOUDCOV) // Filter images to ones with less than 20% cloud cover
+        .select(['B1','B2','B3','B4','B5','B6','B7','pixel_qa'])
+        ;
+        var bNames = ['blu','grn','red','nir','sw1','t1','sw2','pixel_qa']; // Default for L5, 7
+        if (imgColl == 'LANDSAT/LC08/C01/T1_SR')
+        {
+          bNames = ['ubl','blu','grn','red','nir','sw1','sw2','pixel_qa']; // Change for L8
+        }
+        var IMG_RN=IMG_SR.select(['B1','B2','B3','B4','B5','B6','B7','pixel_qa'],bNames);
+        return IMG_RN;
+    };
+    
+    /** ############################### IMAGE INDEX FUNCTIONS ############################### **/
+    
+    var getIndices = function(image)
+    {
+      var evi = image.expression(
+        '2.5 * ((NIR - Red) / (NIR + 6.0 * Red - 7.5 * Blue + 1))', {'NIR': image.select('nir'),'Red': image.select('red'),'Blue': image.select('blu')}
+        );
+      var ndvi = image.expression(
+        '((NIR - Red) / (NIR + Red))', {'NIR': image.select('nir'),'Red': image.select('red')}
+        );
+      var msavi = image.expression(
+      'MSAVI = (1/2)*(2*(NIR+1)-sqrt((2*NIR+1)**2-8*(NIR-Red)))',{'NIR': image.select('nir'),'Red': image.select('red')}
+      );
+      var savi = image.expression(
+      'SAVI = ((NIR - Red) / (NIR + Red + 0.5)) * (1 + 0.5)',{'NIR': image.select('nir'),'Red': image.select('red')}
+      );
+      var vari = image.expression(
+      'VARI = (Green - Red)/ (Green + Red - Blue)',{'Green': image.select('grn'),'Red': image.select('red'),'Blue': image.select('blu')  }
+      );
+      var ndsi = image.expression(
+      'NDSI = (Green - SWIR) / (Green + SWIR)',{
+          'Green': image.select('grn'),'SWIR': image.select('sw1')}
+      );
+      var mndwi = image.expression(
+      'NDSI = (Green - SWIR) / (Green + SWIR)',{'Green': image.select('grn'),'SWIR': image.select('sw2')}
+      );
+      var ndmi = image.expression(
+      'NDMI = (NIR - SWIR1)/(NIR + SWIR1)',{'NIR': image.select('nir'),'SWIR1': image.select('sw1')}
+      );
+      var msi = image.expression(
+      'MSI = (NIR - SWIR) / (NIR+ SWIR)',{'NIR': image.select('nir'),'SWIR': image.select('sw1')}
+      );
+      var ndbi = image.expression(
+      'NDBI = (SWIR - NIR) / (SWIR + NIR)',{'NIR': image.select('nir'),'SWIR': image.select('sw1')}
+      );
+      var indCOLL = ee.ImageCollection.fromImages([evi,ndvi,msavi,savi,vari,ndsi,mndwi,ndmi,msi,ndbi]);
+      var bndNames=['evi','ndvi','msavi','savi','vari','ndsi','mndwi','ndmi','msi','ndbi'];
+      var outNames=[];
+      var b;
+      for (b=0;b<bndNames.length;b++)
+      {outNames[b]=bndNames[b]}
+      var indIMG  = indCOLL.toBands().rename(outNames);
+      return(indIMG);
+    };
+    
+    
+    var l8 = getLSAT(imgColl,REG_CE,stDate,enDate).mean();
+    var indIMG = getIndices(l8);
+    print(indIMG)
+    
+    
+    var IMG_1 = indIMG.select(ind1);
+    print(IMG_1)
+    var IMG_2 = indIMG.select(ind2);
+    
+    Export.image.toDrive({
+      image: IMG_1,
+      description: 'Landsat8_'+ind1,
+      scale: 30,
+      region: geometry
+    });
+    Export.image.toDrive({
+      image: IMG_2,
+      description: 'Landsat8_'+ind2,
+      scale: 30,
+      region: geometry
+    });
+    
+

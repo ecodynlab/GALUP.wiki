@@ -77,7 +77,8 @@
       region: geometry
     });
 ## 05_time_series ##
-var ST_DATE = '2015-01-01';
+    //input start and end dates of interest
+    var ST_DATE = '2015-01-01';
     var END_DATE = '2017-01-01';
     
     // select image collection to use, in this case Landsat 8

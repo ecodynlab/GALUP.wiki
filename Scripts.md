@@ -4,7 +4,8 @@
     var ST_DATE = '2017-12-01';
     var EN_DATE = '2018-03-01';
     
-    /** CREAT A GEOMETRIC REGION OF INTEREST WITH COORDINATES **/
+    /** CREATE A GEOMETRIC REGION OF INTEREST WITH COORDINATES **/
+    //Comment this out for Exercise 1 and draw a polygon
     var geometry = ee.Geometry.Rectangle([-1.3, 10.30, -1.60, 10.60]); //rectangle in Northern Ghana
     
     /** LANDSAT PRODUCTS **/

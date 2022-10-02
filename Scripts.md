@@ -355,3 +355,84 @@
       );
     
     **/
+
+## 04_Time_Series_Analysis ##
+
+    var ST_DATE = '2016-01-01'; // Set start date
+    var EN_DATE = '2017-01-01'; // Set end date
+
+    // select image collection to use, for example, Landsat 8
+    var l8 = ee.ImageCollection('LANDSAT/LC08/C01/T1_SR'); 
+    // choose coordinates within Ghana of a region of interest to create a rectangle,
+    // This polygon will be the boundary around which the image collection is clipped,
+    // Feel free to enter your own coordinates, or draw a region using the drawing 
+    tools.
+    var xMin1 = -0.25;
+    var yMin1 = 7.45;
+    var xMax1 = -0.26;
+    var yMax1 = 7.46;
+
+    /** Other regions to look at:
+    var xMin2 = -1.55;
+    var yMin2 = 10.55;
+    var xMax2 = -1.56;
+    var yMax2 = 10.56;
+
+    var xMin3 = -2.25;
+    var yMin3 = 6.55;
+    var xMax3 = -2.26;
+    var yMax3 = 6.56;
+    **/
+
+    var REG_GH = ee.Geometry.Rectangle([xMin1, yMin1, xMax1, yMax1]); // Create variable "REG_GH" to store this geometry,
+
+    //// Get image collection for Landsat 8, filter by region, filter by date, filter by cloud cover
+    var imgCol = ee.ImageCollection(l8
+      .filterBounds(REG_GH)
+      .filterDate(ST_DATE, EN_DATE)
+    )
+
+
+    //create a function to add an NDVI band to an image collection
+    var addNDVI = function(image) {
+    var ndvi = image.normalizedDifference(['B5', 'B4']).rename('NDVI');
+    return image.addBands(ndvi);
+    };
+
+
+    var withNDVI = imgCol.map(addNDVI); //map the NDVI function onto the image collection to add NDVI band
+
+    var ndvi = withNDVI.select('NDVI');
+
+    // Display the result.
+    //var visParams = {bands: ['B4', 'B3', 'B2'], max: 0.3};
+    var ndviParams = {min: -1, max: 1, palette: ['blue', 'white', 'green']};
+    Map.addLayer(ndvi, ndviParams, 'Greenest pixel composite');
+    Map.centerObject(REG_GH,6)
+    // Inspect the images selected in the Console to the right
+    print("done");
+    // Define the chart and print it to the console.
+    var chart =
+        ui.Chart.image
+        .series({
+          imageCollection: ndvi,
+          region: REG_GH,
+          reducer: ee.Reducer.mean(),
+          scale: 1000,
+          xProperty: 'system:time_start'
+        })
+        .setSeriesNames(['NDVI'])
+        .setOptions({
+          title: 'Average Vegetation Index Value by Date for Forest',
+          hAxis: {title: 'Date', titleTextStyle: {italic: false, bold: true}},
+          vAxis: {
+            title: 'Vegetation index (x1e4)',
+            titleTextStyle: {italic: false, bold: true}
+          },
+          lineWidth: 5,
+          maxPixels: 1e11,
+          colors: ['e37d05', '1d6b99'],
+          curveType: 'function'
+          
+        });
+    print(chart);

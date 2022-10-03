@@ -365,8 +365,7 @@
     var l8 = ee.ImageCollection('LANDSAT/LC08/C01/T1_SR'); 
     // choose coordinates within Ghana of a region of interest to create a rectangle,
     // This polygon will be the boundary around which the image collection is clipped,
-    // Feel free to enter your own coordinates, or draw a region using the drawing 
-    tools.
+    // Feel free to enter your own coordinates, or draw a region using the drawing tools.
     var xMin1 = -0.25;
     var yMin1 = 7.45;
     var xMax1 = -0.26;

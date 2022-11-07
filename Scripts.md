@@ -500,3 +500,111 @@
       title: 'Histogram of linearFitTemp'
     });
     print(histogram);
+
+## 06_LULC_Classification
+
+    // Find and load the Dynamic World classification for a
+    // specific Sentinel-2 image.
+
+    // Define the variables containing the start date,
+    // end date, and coordinates of a location.
+    var startDate = '2022-03-01';
+    var endDate = '2022-04-01';
+
+
+    // Apply filters on the Sentinel-2 L1C collection
+    // Dynamic World classification is available only for scenes
+    // with < 35% Cloud Cover, so also apply a metadata filter.
+    var s2 = ee.ImageCollection('COPERNICUS/S2_SR')
+         .filterDate(startDate, endDate)
+         .filterBounds(geometry)
+         .filter(ee.Filter.lt('CLOUDY_PIXEL_PERCENTAGE', 35));
+    var projection = s2.first().select('B1').projection();
+    print(projection.crs());
+    // Call .first() to extract a single image.
+    var s2Image = ee.Image(s2.mosaic()).clip(geometry);
+    var s2VisParams = {bands: ['B4', 'B3', 'B2'], min: 0, max: 3000};
+
+    Map.centerObject(geometry);
+    Map.addLayer(s2Image, s2VisParams, 'Sentinel-2 Image');
+
+    // Find the matching classified image in the 
+
+
+
+    var dw = ee.ImageCollection('GOOGLE/DYNAMICWORLD/V1')
+         .filterDate(startDate, endDate)
+         .filterBounds(geometry)
+    var dwImage = ee.Image(dw.mosaic()).clip(geometry);
+    print('DW ee.Image', dwImage);
+
+    // Visualize the classified image using the label band.
+    var classification = dwImage.select('label');
+    var dwVisParams = {
+      min: 0,
+      max: 8,
+      palette: ['#419BDF', '#397D49', '#88B053', '#7A87C6',
+        '#E49635', '#DFC35A', '#C4281B', '#A59B8F', '#B39FE1']
+    };
+
+    Map.addLayer(classification, dwVisParams, 'Classified Image');
+
+    // Create a Probability Hillshade Visualization.
+    var probabilityBands = [
+        'water', 'trees', 'grass', 'flooded_vegetation', 'crops',
+        'shrub_and_scrub', 'built', 'bare', 'snow_and_ice'
+        ];
+
+## 07_Change_Detection
+    Map.centerObject(geometry);
+    var s2_before_coll = ee.ImageCollection('COPERNICUS/S2_SR')
+         .filterDate('2019-03-01', '2019-04-01')
+         .filterBounds(geometry)
+         .filter(ee.Filter.lt('CLOUDY_PIXEL_PERCENTAGE', 35));
+     
+    var s2_after_coll = ee.ImageCollection('COPERNICUS/S2_SR')
+         .filterDate('2022-03-01', '2022-04-01')
+         .filterBounds(geometry)
+         .filter(ee.Filter.lt('CLOUDY_PIXEL_PERCENTAGE', 35));
+     
+    var s2_before = s2_before_coll.mosaic().clip(geometry);
+    var s2_after = s2_after_coll.mosaic().clip(geometry);
+
+    var dw_before_coll = ee.ImageCollection('GOOGLE/DYNAMICWORLD/V1')
+         .filterDate('2019-03-01', '2019-04-01')
+         .filterBounds(geometry);
+     
+    var dwVisParams = {
+      min: 0,
+      max: 8,
+      palette: ['#419BDF', '#397D49', '#88B053', '#7A87C6',
+        '#E49635', '#DFC35A', '#C4281B', '#A59B8F', '#B39FE1']
+     };
+
+     
+    var dw_after_coll = ee.ImageCollection('GOOGLE/DYNAMICWORLD/V1')
+         .filterDate('2022-03-01', '2022-04-01')
+         .filterBounds(geometry);
+     
+    var dw_before = dw_before_coll.mosaic().clip(geometry);
+    var dw_after = dw_after_coll.mosaic().clip(geometry);
+
+    var class_before = dw_before.select('label');
+    var class_after = dw_after.select('label');
+
+    Map.addLayer(s2_before,{bands:['B4','B3','B2'],min:0,max:3000},'S2_before');
+    Map.addLayer(s2_after,{bands:['B4','B3','B2'],min:0,max:3000},'S2_after');
+    Map.addLayer(class_before,dwVisParams,'LULC_before');
+    Map.addLayer(class_after,dwVisParams,'LULC_after');
+
+    var builtup_before = dw_before.select('built');
+    var builtup_after = dw_after.select('built');
+
+    var new_builtup = builtup_before.lt(0.25).and(builtup_after.gt(0.60));
+    var new_builtup = new_builtup.updateMask(new_builtup);
+
+    Map.addLayer(new_builtup,{min:0,max:1,palette:['white','red']},'new_builtup');
+
+    
+
+

@@ -356,6 +356,99 @@
     
     **/
 
+## 03_Time_Series_Analysis_Example ##
+
+	var ST_DATE = '2015-10-19'; // Set start date
+	var EN_DATE = '2022-10-19'; // Set end date
+
+	// select image collection to use, for example, MODIS
+	var MOD13Q1 = ee.ImageCollection("MODIS/061/MOD13Q1"); 
+	// choose coordinates within Ghana of a region of interest to create a rectangle,
+	// This polygon will be the boundary around which the image collection is clipped,
+	// Feel free to enter your own coordinates, or draw a region using the drawing tools.
+
+	var REG_GH = geometry; // Create variable "REG_GH" to store this geometry,
+
+	//// Get image collection for MODIS NDVI, filter by region and date,
+	var imgNDV = ee.ImageCollection(MOD13Q1)
+	  .filterDate(ST_DATE, EN_DATE)
+	  .filterBounds(REG_GH)
+	  .map(function(image){return image.clip(REG_GH)})
+	;
+
+	//// Get image collection for MODIS PET, filter by region and date,
+	var imgPET = ee.ImageCollection("MODIS/006/MOD16A2")
+	  .filterDate(ST_DATE, EN_DATE)
+	  .filterBounds(REG_GH)
+	  .map(function(image){return image.clip(REG_GH)})
+	;
+
+	print(imgNDV);
+	print(imgPET);
+
+	var NDV = imgNDV.select('NDVI');
+	var PET = imgPET.select('PET');
+
+	// Display the result.
+	var ndvParams = {min: 2000, max: 9000, palette: ['blue', 'white', 'green']};
+	var petParams = {min: 500, max: 600, palette: ['blue', 'white', 'green']};
+	Map.addLayer(NDV.first(), ndvParams, 'Latest NDVI');
+	Map.addLayer(PET.first(), petParams, 'Latest PET');
+	Map.centerObject(REG_GH,10);
+	// Inspect the images selected in the Console to the right
+	print("done");
+
+	// Define the charts and print them to the console.
+	var chart =
+		ui.Chart.image
+		.series({
+		  imageCollection: NDV,
+		  region: REG_GH,
+		  reducer: ee.Reducer.mean(),
+		  scale: 1000,
+		  xProperty: 'system:time_start'
+		})
+		.setSeriesNames(['NDVI'])
+		.setOptions({
+		  title: 'Average Vegetation Index Value by Date for Forest',
+		  hAxis: {title: 'Date', titleTextStyle: {italic: false, bold: true}},
+		  vAxis: {
+			title: 'Vegetation index (x1e4)',
+			titleTextStyle: {italic: false, bold: true}
+		  },
+		  lineWidth: 5,
+		  maxPixels: 1e11,
+		  colors: ['e37d05', '1d6b99'],
+		  curveType: 'function'
+		  
+		});
+	print(chart);
+
+	var chart =
+		ui.Chart.image
+		.series({
+		  imageCollection: PET,
+		  region: REG_GH,
+		  reducer: ee.Reducer.mean(),
+		  scale: 1000,
+		  xProperty: 'system:time_start'
+		})
+		.setSeriesNames(['PET'])
+		.setOptions({
+		  title: 'Average PET by Date',
+		  hAxis: {title: 'Date', titleTextStyle: {italic: false, bold: true}},
+		  vAxis: {
+			title: 'PET (x 0.1)',
+			titleTextStyle: {italic: false, bold: true}
+		  },
+		  lineWidth: 5,
+		  maxPixels: 1e11,
+		  colors: ['e37d05', '1d6b99'],
+		  curveType: 'function'
+		  
+		});
+	print(chart);
+
 ## 04_Time_Series_Analysis ##
 
     var ST_DATE = '2016-01-01'; // Set start date

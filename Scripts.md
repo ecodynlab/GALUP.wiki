@@ -510,7 +510,7 @@ histogram.setOptions({
 });
 print(histogram);
 
-## 06_LULC_Classification
+## 06_LULC_Classification ##
 
     // Find and load the Dynamic World classification for a
     // specific Sentinel-2 image.

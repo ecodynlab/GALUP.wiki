@@ -438,68 +438,77 @@
 
 
 ## 05_Linear_Fit ##
+// Load geometry using GUI
+// SETUP WORKSPACE
 
-    var REG_GH=geometry;
+// Define geometry by drawing a box on an area of interest (try an entire country.)
+var REG_GH=geometry;
 
-    var ST_DATE='1979-01-01';
-    var EN_DATE='2020-01-01';
+// Define Start and end dates. Make these large so we can see change
+var ST_DATE='1979-01-01';
+var EN_DATE='2020-01-01';
 
-     // This function adds a time band to the image.
-    var createTimeBand = function(image) {
-    // Scale milliseconds by a large constant to avoid very small slopes
-    // in the linear regression output.
-      return image.addBands(image.metadata('system:time_start').divide(31536e6));
-    };
+// FUNCTIONS
+// ...Add a 'time band' to the image.
+var createTimeBand = function(image) {
+// Scale milliseconds by a large constant to avoid very small slopes
+// in the linear regression output.
+  return image.addBands(image.metadata('system:time_start').divide(31536e6));
+};
 
-    var ERA5_temp = ee.ImageCollection("ECMWF/ERA5/MONTHLY")
-      .filterBounds(REG_GH)
-      .map(function(image){return image.clip(REG_GH)})
-      .filterDate(ST_DATE, EN_DATE)
-      .select('mean_2m_air_temperature')
-      .map(createTimeBand);
+// GET DATA
+// ...ERA5 Temperature
+var ERA5_temp = ee.ImageCollection("ECMWF/ERA5/MONTHLY")
+  .filterBounds(REG_GH)
+  .map(function(image){return image.clip(REG_GH)})
+  .filterDate(ST_DATE, EN_DATE)
+  .select('mean_2m_air_temperature')
+  .map(createTimeBand);
 
-    var ERA5_rain = ee.ImageCollection("ECMWF/ERA5/MONTHLY")
-      .filterBounds(REG_GH)
-      .map(function(image){return image.clip(REG_GH)})
-      .filterDate(ST_DATE, EN_DATE)
-      .select('total_precipitation')
-      .map(createTimeBand);
+// ...ERA5 Precipitation
+var ERA5_rain = ee.ImageCollection("ECMWF/ERA5/MONTHLY")
+  .filterBounds(REG_GH)
+  .map(function(image){return image.clip(REG_GH)})
+  .filterDate(ST_DATE, EN_DATE)
+  .select('total_precipitation')
+  .map(createTimeBand);
 
-    // Reduce the collection with the linear fit reducer.
-    // Independent variable are followed by dependent variables.
-    var linearFitTemp = ERA5_temp.select(['system:time_start', 'mean_2m_air_temperature'])
-      .reduce(ee.Reducer.linearFit());
-    var linearFitRain = ERA5_rain.select(['system:time_start', 'total_precipitation'])
-      .reduce(ee.Reducer.linearFit());
+// Reduce the collection with the linear fit reducer.
+// Independent variable are followed by dependent variables.
+var linearFitTemp = ERA5_temp.select(['system:time_start', 'mean_2m_air_temperature'])
+  .reduce(ee.Reducer.linearFit());
+var linearFitRain = ERA5_rain.select(['system:time_start', 'total_precipitation'])
+  .reduce(ee.Reducer.linearFit());
 
-    // Display the results. 
-    Map.centerObject(REG_GH,9);
-    Map.addLayer(linearFitTemp.select('scale'),{min:0.008, max:0.030},'fit_temp');
-    Map.addLayer(linearFitRain.select('scale'),{min:-0.0008, max:-0.00006},'fit_rain');
+// Display the results. 
+Map.centerObject(REG_GH,9);
+Map.addLayer(linearFitTemp.select('scale'),{min:0.008, max:0.030},'fit_temp');
+Map.addLayer(linearFitRain.select('scale'),{min:-0.0008, max:-0.00006},'fit_rain');
 
-    var histogram = ui.Chart.image.histogram({
-      image: linearFitRain.select('scale'),
-      region: REG_GH,
-      scale: 30000,
-      minBucketWidth: 0.00001
-  
-    });
-    histogram.setOptions({
-      title: 'Histogram of linearFitRain'
-    });
-    print(histogram);
+// Generate a histogram so you can adjust visualization parameters. 
+var histogram = ui.Chart.image.histogram({
+  image: linearFitRain.select('scale'),
+  region: REG_GH,
+  scale: 30000,
+  minBucketWidth: 0.00001
 
-     var histogram = ui.Chart.image.histogram({
-      image: linearFitTemp.select('scale'),
-      region: REG_GH,
-      scale: 30000,
-      minBucketWidth: 0.00001 
-  
-     });
-    histogram.setOptions({
-      title: 'Histogram of linearFitTemp'
-    });
-    print(histogram);
+});
+histogram.setOptions({
+  title: 'Histogram of linearFitRain'
+});
+print(histogram);
+
+var histogram = ui.Chart.image.histogram({
+  image: linearFitTemp.select('scale'),
+  region: REG_GH,
+  scale: 30000,
+  minBucketWidth: 0.00001 
+
+ });
+histogram.setOptions({
+  title: 'Histogram of linearFitTemp'
+});
+print(histogram);
 
 ## 06_LULC_Classification
 

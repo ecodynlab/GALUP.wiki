@@ -526,6 +526,167 @@
 
 ## 05_Basic_Deforestation_Assessment ##
 
+
+	// geometry covers Kumasi in the NW to Akuntam in the SE
+	var REG_GH=geometry;
+
+	/** START AND END DATES for assessment**/ 
+	var PRE_ST_DATE = '2000-01-01';
+	var PRE_EN_DATE = '2002-12-31';
+
+	var POS_ST_DATE = '2020-01-01';
+	var POS_EN_DATE = '2020-12-31';
+
+	/** LANDSAT PRODUCTS (SELECT ONE *ACCORDING TO TIME PERIOD*) **/
+
+	var IMG_L5 = 'LANDSAT/LT05/C02/T2_L2';  // FOR 2000 - 2012
+	var IMG_L7 = 'LANDSAT/LE07/C01/T1_SR';  // FOR 2000 - 2012
+	var IMG_L8 = 'LANDSAT/LC08/C01/T1_SR';  // FOR 2017 - Present
+
+	// Function reused from Image indices and environmental data
+	// RENAMING BANDS [This is a 'helper function' that will allow us to work across all Landsat functions, see in-class discussion]
+	// This function gets us images for out start and end dates, clips them to the region, applies cloud masks, and renames bands.
+	// ...Notice that this is exactly the same as for exercise 1, just a few more lines to help regularize band names.
+	var getLSAT = function(imgColl,REG_GH,stDate,enDate) {
+		var IMG_SR=ee.ImageCollection(imgColl)
+		.filterDate(stDate, enDate)                                                   // Filter images to dates we require
+		.filterBounds(REG_GH)                                                         // Filter image footprints by region
+		.map(function(image){return image.clip(REG_GH)})                              // Clip images to region
+		.map(cloudMask)                                                               // Mask clouds using the 'cloudMask' function
+																					  // NEW: Rename bands to harmonize across sensors
+		.select(['B1','B2','B3','B4','B5','B6','B7','pixel_qa']);                     // Note: These are standard band names in all Landsat products
+		var bNames = ['blu','grn','red','nir','sw1','t1','sw2','pixel_qa'];           // ... we create 'new' band names for Landsat 5 and 7
+		if (imgColl == 'LANDSAT/LC08/C01/T1_SR')                                      // ... if we're looking at Landsat 8 though 
+		{
+		  bNames = ['ubl','blu','grn','red','nir','sw1','sw2','pixel_qa'];            // ... we add in the corresponding new names (note ultra-blue, and changes in the thermal and swir2 bands)
+		}
+		var IMG_RN=IMG_SR.select(['B1','B2','B3','B4','B5','B6','B7','pixel_qa'],bNames); // ... we finally extract the only ones we want and rename them to the new names.
+		return IMG_RN;                                                                // Return the image collection with the renamed bands
+	};
+
+	// CLOUD SCREENING FUNCTION
+	var cloudMask = function(image) {
+	  var qa = image.select('pixel_qa');
+	  var cloud = qa.bitwiseAnd(1 << 5)
+						.and(qa.bitwiseAnd(1 << 7))
+						.or(qa.bitwiseAnd(1 << 3));
+	  var mask2 = image.mask().reduce(ee.Reducer.min());
+	  return image.updateMask(cloud.not()).updateMask(mask2);
+	  };
+	  
+
+	// Ger Landsat images pre and post timeframe of consideration
+	var PRE_IMG_LT = getLSAT(IMG_L7, REG_GH, PRE_ST_DATE, PRE_EN_DATE);
+	print(PRE_IMG_LT);
+	var POS_IMG_LT = getLSAT(IMG_L8, REG_GH, POS_ST_DATE, POS_EN_DATE);
+	print(POS_IMG_LT);
+
+
+	// FUNCTION FOR GETTING INDICES
+	// NBR
+	var getNBR = function(image) {
+	var nir = image.select('nir');
+	var sw1 = image.select('sw1');
+	return nir.subtract(sw1).divide(nir.add(sw1)).rename('NBR');
+	};
+	// NDV
+	var getNDV = function(image) {
+	var nir = image.select('nir');
+	var red = image.select('red');
+	return nir.subtract(red).divide(nir.add(red)).rename('NDV');
+	};
+
+	// Get pre and post image indices, calculate median over all images
+	var PRE_IMG_LT_NBR = PRE_IMG_LT.map(getNBR).median();
+	var POS_IMG_LT_NBR = POS_IMG_LT.map(getNBR).median();
+	var PRE_IMG_LT_NDV = PRE_IMG_LT.map(getNDV).median();
+	var POS_IMG_LT_NDV = POS_IMG_LT.map(getNDV).median();
+
+	// Subtract the post image from the pre image
+	var DNBR = PRE_IMG_LT_NBR.subtract(POS_IMG_LT_NBR).rename('DNBR');
+	var DNDV = PRE_IMG_LT_NDV.subtract(POS_IMG_LT_NDV).rename('DNDV');
+
+	// Visualize
+	print(DNDV);
+	print(DNBR);
+	var visParams = {bands: ['nir','grn','red'], min:0,max: 2000};
+
+	// If image is not clear, use histogram to refine parameters
+	Map.centerObject(REG_GH, 11);
+	Map.addLayer(PRE_IMG_LT,visParams,'PRE');
+	Map.addLayer(POS_IMG_LT,visParams,'POS');
+	Map.addLayer(DNDV,{bands: ['DNDV'], min:-0.3,max: 0.5},'DNDV');
+	Map.addLayer(DNBR,{bands: ['DNBR'], min:-0.2,max: 0.4},'DNBR');
+	/**
+	**/
+
+	// HISTOGRAMS
+	var histogram = ui.Chart.image.histogram({
+	  image: DNDV.select('DNDV'),
+	  region: REG_GH,
+	  scale: 100,
+	  minBucketWidth: 0.01 
+
+	 });
+	histogram.setOptions({
+	  title: 'Histogram of DNDVI'
+	});
+	print(histogram);
+
+	var histogram = ui.Chart.image.histogram({
+	  image: DNBR.select('DNBR'),
+	  region: REG_GH,
+	  scale: 100,
+	  minBucketWidth: 0.01 
+
+	 });
+	histogram.setOptions({
+	  title: 'Histogram of DNBR'
+	});
+	print(histogram);
+
+	// Inspect the histograms, use ground knowledge to set the masking threshold, apply mask, and clean up.
+	var mskDNDV = DNDV.gt(0.08);
+	var connections = mskDNDV.connectedPixelCount();    
+	var deFORST = mskDNDV.updateMask(connections.gte(8));
+	Map.addLayer(deFORST,{min:0,max:1},'maskDNDV');
+
+	// How much changed? MODIS LANDCOVER
+	var LCOVER = ee.ImageCollection('MODIS/006/MCD12Q1')
+	  .filterDate(PRE_ST_DATE,PRE_EN_DATE)
+	  .filterBounds(REG_GH)
+	  .first()
+	  .clip(REG_GH)
+	  .select('LC_Type1');
+	print(LCOVER);
+
+	var mskLCOVER=LCOVER.updateMask(deFORST);
+
+	// Add masked landcover map to Visualize
+	var LCVis = {
+	  min: 1.0,
+	  max: 17.0,
+	  palette: [
+		'05450a', '086a10', '54a708', '78d203', '009900', 'c6b044', 'dcd159',
+		'dade48', 'fbff13', 'b6ff05', '27ff87', 'c24f44', 'a5a5a5', 'ff6d4c',
+		'69fff8', 'f9ffa4', '1c0dff'
+	  ],
+	};
+	Map.addLayer(mskLCOVER, LCVis, 'Land Cover',0);
+
+	// Add histogram to visualize which landcover types were converted.
+	var histogram = ui.Chart.image.histogram({
+	  image: mskLCOVER.select('LC_Type1'),
+	  region: REG_GH,
+	  scale: 500,
+	  minBucketWidth: 1 
+
+	 });
+	histogram.setOptions({
+	  title: 'Landcover change'
+	});
+	print(histogram);
+
 ## 06_Flood_Damage_Assessment ##
 
 

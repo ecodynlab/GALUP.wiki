@@ -524,176 +524,172 @@
 	print(histogram);
 
 
-## 06_LULC_Classification ##
+## 05_Basic_Deforestation_Assessment ##
 
-    // Find and load the Dynamic World classification for a
-    // specific Sentinel-2 image.
-
-    // Define the variables containing the start date,
-    // end date, and coordinates of a location.
-    var startDate = '2022-03-01';
-    var endDate = '2022-04-01';
-
-
-    // Apply filters on the Sentinel-2 L1C collection
-    // Dynamic World classification is available only for scenes
-    // with < 35% Cloud Cover, so also apply a metadata filter.
-    var s2 = ee.ImageCollection('COPERNICUS/S2_SR')
-         .filterDate(startDate, endDate)
-         .filterBounds(geometry)
-         .filter(ee.Filter.lt('CLOUDY_PIXEL_PERCENTAGE', 35));
-    var projection = s2.first().select('B1').projection();
-    print(projection.crs());
-    // Call .first() to extract a single image.
-    var s2Image = ee.Image(s2.mosaic()).clip(geometry);
-    var s2VisParams = {bands: ['B4', 'B3', 'B2'], min: 0, max: 3000};
-
-    Map.centerObject(geometry);
-    Map.addLayer(s2Image, s2VisParams, 'Sentinel-2 Image');
-
-    // Find the matching classified image in the 
-
-
-
-    var dw = ee.ImageCollection('GOOGLE/DYNAMICWORLD/V1')
-         .filterDate(startDate, endDate)
-         .filterBounds(geometry)
-    var dwImage = ee.Image(dw.mosaic()).clip(geometry);
-    print('DW ee.Image', dwImage);
-
-    // Visualize the classified image using the label band.
-    var classification = dwImage.select('label');
-    var dwVisParams = {
-      min: 0,
-      max: 8,
-      palette: ['#419BDF', '#397D49', '#88B053', '#7A87C6',
-        '#E49635', '#DFC35A', '#C4281B', '#A59B8F', '#B39FE1']
-    };
-
-    Map.addLayer(classification, dwVisParams, 'Classified Image');
-
-    // Create a Probability Hillshade Visualization.
-    var probabilityBands = [
-        'water', 'trees', 'grass', 'flooded_vegetation', 'crops',
-        'shrub_and_scrub', 'built', 'bare', 'snow_and_ice'
-        ];
-
-## 07_Change_Detection
-    Map.centerObject(geometry);
-    var s2_before_coll = ee.ImageCollection('COPERNICUS/S2_SR')
-         .filterDate('2019-03-01', '2019-04-01')
-         .filterBounds(geometry)
-         .filter(ee.Filter.lt('CLOUDY_PIXEL_PERCENTAGE', 35));
-     
-    var s2_after_coll = ee.ImageCollection('COPERNICUS/S2_SR')
-         .filterDate('2022-03-01', '2022-04-01')
-         .filterBounds(geometry)
-         .filter(ee.Filter.lt('CLOUDY_PIXEL_PERCENTAGE', 35));
-     
-    var s2_before = s2_before_coll.mosaic().clip(geometry);
-    var s2_after = s2_after_coll.mosaic().clip(geometry);
-
-    var dw_before_coll = ee.ImageCollection('GOOGLE/DYNAMICWORLD/V1')
-         .filterDate('2019-03-01', '2019-04-01')
-         .filterBounds(geometry);
-     
-    var dwVisParams = {
-      min: 0,
-      max: 8,
-      palette: ['#419BDF', '#397D49', '#88B053', '#7A87C6',
-        '#E49635', '#DFC35A', '#C4281B', '#A59B8F', '#B39FE1']
-     };
-
-     
-    var dw_after_coll = ee.ImageCollection('GOOGLE/DYNAMICWORLD/V1')
-         .filterDate('2022-03-01', '2022-04-01')
-         .filterBounds(geometry);
-     
-    var dw_before = dw_before_coll.mosaic().clip(geometry);
-    var dw_after = dw_after_coll.mosaic().clip(geometry);
-
-    var class_before = dw_before.select('label');
-    var class_after = dw_after.select('label');
-
-    Map.addLayer(s2_before,{bands:['B4','B3','B2'],min:0,max:3000},'S2_before');
-    Map.addLayer(s2_after,{bands:['B4','B3','B2'],min:0,max:3000},'S2_after');
-    Map.addLayer(class_before,dwVisParams,'LULC_before');
-    Map.addLayer(class_after,dwVisParams,'LULC_after');
-
-    var builtup_before = dw_before.select('built');
-    var builtup_after = dw_after.select('built');
-
-    var new_builtup = builtup_before.lt(0.25).and(builtup_after.gt(0.60));
-    var new_builtup = new_builtup.updateMask(new_builtup);
-
-    Map.addLayer(new_builtup,{min:0,max:1,palette:['white','red']},'new_builtup');
-
+## 06_Flood_Damage_Assessment ##
     
-## 08_Exercise_0
+## 07_Multiyear_Landcover_Change ##
 
-    /** DEFINING START AND END DATES FOR IMAGE SEARCH (SELECT TIME PERIODS THAT YOU WANT THE DATA FOR) **/
-    // Dates are in the format YYYY-MM-DD
-    var ST_DATE = 'Year-Month-Day'; // Start date
-    var EN_DATE = 'Year-Month-Day'; // End date
+	/*
+	Adapted from code by Ujaval Gandhi, https://spatialthoughts.com/.
+	https://spatialthoughts.com/2020/06/19/calculating-area-gee/
+	*/
 
-    /** A REGION HAS ALREADY BEEN DEFINED IN THIS EXERCISE **/
-    // For other purposes, a polygon can be drawn in any interest area to get results.
+	// Get the MODIS Yearly 500m Landcover Collection
+	var modisLandcover = ee.ImageCollection("MODIS/006/MCD12Q1");
+	// Filter the collection to 2020 product
+	var filtered = modisLandcover.filter(ee.Filter.date('2020-01-01', '2020-12-31'));
+	// The filtered collection has 1 classified image for 2020
+	// We can call .first() to get that element and cast it to an image
+	var landcover2018 = ee.Image(filtered.first());
+	// Each year's image contains multiple bands with different classification scheme
+	// We pick the band 'LC_Type1' for this example and extract it.
+	var classified = landcover2018.select('LC_Type1');
+	// There are 17 classes in the scheme as described in https://developers.google.com/earth-engine/datasets/catalog/MODIS_006_MCD12Q1
+	// We pick the color associated with each class from the documentation and create a palette
+	var palette = ['05450a',	'086a10', '54a708', '78d203', '009900', 'c6b044','dcd159', 'dade48', 'fbff13', 'b6ff05', '27ff87', 'c24f44', 'a5a5a5', 'ff6d4c','69fff8', 'f9ffa4', '1c0dff'];
+	// Visualize the classified image
+	//Map.addLayer(classified, {min:1, max:17, palette: palette}, 'MODIS Landcover 2018');
 
-    /** SELECTING IMAGES LANDSAT PRODUCTS**/
-    var IMG_L5 = 'LANDSAT/LT05/C01/T1_SR'; //use for years between 1984 and 2012
-    var IMG_L7 = 'LANDSAT/LE07/C01/T1_SR'; //use for years between 1999 and 2021
-    var IMG_L8 = 'LANDSAT/LC08/C01/T2_SR'; // use for years between 2014 and 2021
+	// We will use GAUL Administrative Boundaries dataset that is available in Earth Engine catalog
+	// This is a Admin2 dataset with boundaries upto district/county level
 
-    // Select image product, filter by region, filter by date, filter by cloud cover
-    var IMG_L5=ee.ImageCollection(IMG_L5)
-      .filterBounds(geometry) //Filter image footprints to those that intersect rectangle
-      .filterDate(ST_DATE, EN_DATE) // Filter images to dates we require
-      .filterMetadata('CLOUD_COVER','less_than',70) // Filter images to ones with less than 70% cloud cover
-      .map(function(image){return image.clip(geometry)}) // Clip images to rectangle
-      .median() //Take the median image in the data collection
-      ;
-    print(IMG_L5); // The print statement displays the content of the collection in the console, use this to inspect what is going on
+	// We will us Ghana as an example
+	var GAUL = ee.FeatureCollection("FAO/GAUL_SIMPLIFIED_500m/2015/level2");
+	var Block = GAUL.filter(ee.Filter.eq('ADM1_NAME', 'Ashanti'));
+	//print(Block);
 
-    var IMG_L7=ee.ImageCollection(IMG_L7)
-      .filterBounds(geometry) //Filter image footprints to those that intersect rectangle
-      .filterDate(ST_DATE, EN_DATE) // Filter images to dates we require
-      .filterMetadata('CLOUD_COVER','less_than',70) // Filter images to ones with less than 20% cloud cover
-      .map(function(image){return image.clip(geometry)}) // Clip images to rectangle
-      .median() //Take the median of all pixel values in the image collection
-      ;
-    print(IMG_L7);
+	// Clip the classified image to the state boundary
+	var TMPLandcover = classified.clip(Block);
+	Map.addLayer(TMPLandcover, {min:1, max:17, palette: palette}, 'Landcover 2020');
 
-    var IMG_L8=ee.ImageCollection(IMG_L8)
-      .filterBounds(geometry) //Filter image footprints to those that intersect rectangle
-      .filterDate(ST_DATE, EN_DATE) // Filter images to dates we require
-      .filterMetadata('CLOUD_COVER','less_than',70) // Filter images to ones with less than 20% cloud cover
-      .map(function(image){return image.clip(geometry)}) // Clip images to rectangle
-      .median() //Take the median of all pixel values in the image collection
-      ;
-    print(IMG_L8);
+	// Visualize the district boundaries for the state
+	var styleParams = {
+	  fillColor: '00000000',
+	  color: '00909F',
+	  width: 2.0,
+	};
+	var BlockVis=Block.style(styleParams);
+	Map.addLayer(BlockVis,{}, 'Admin1 Boundaries');
 
-    // Set up visualization parameters for showing image in map below
-    //parameters for Landsat 5 and 7
-    var visParams57 = { 
-      bands: ['B4', 'B5', 'B3'],
-      min: 100, // Value in the satellite image to translate to darkest pixel in display (0)
-      max: 3500, //Value in the satellite image to translate to brightest pixel in display (255)
-      gamma: 1.5, //gamma correction factor controls the brightness
-    };
+	// Area Calculation for Images (Single Class)
+	// If the image contains values 0 or 1, we can calculate the total area using reduceRegion() function
+	// Let's select the pixels classified as 'Urban Areas' and calculate total urban area in the state
+	// The classification scheme used here assigned value 13 for Urban and Built-up Lands
+	var urban = TMPLandcover.eq(13);
+	// The result of .eq() operation is a binary image with pixels values of 1 where the condition matched and 0 where it didn't
+	Map.addLayer(urban, {min:0, max:1, palette: ['grey', 'blue']}, 'Built-Up');
 
-    //parameters for Landsat 8
-    var visParams08 = { 
-      bands: ['B5', 'B6', 'B4'],
-      min: 0, //Value to map to 0
-      max: 3000, //Value to map to 255
-      gamma: 1.4, //gama correction factor controls the brightness
-    };
+	// Area calculation for images is done using the ee.Image.pixelArea() function
+	// This function creates an image where each pixel's value is the area of the pixel
+	// We multiply this pixel area image with our image.
+	// Since our image has only 0 and 1 pixel values, the urban pixels will have values equal to their area
+	var areaImage = urban.multiply(ee.Image.pixelArea());
+	// Now that each pixel for built-up class in the image has the value equal to its area,
+	// we can sum up all the values in the state to get the total built-up area.
 
-    // Display of filtered images within within the search parameters
-    Map.centerObject(geometry, 9); //Center the map at the region of interest
-    // Add image for each satellite to the map
-    Map.addLayer(IMG_L5,visParams57,'Landsat 5'); 
-    Map.addLayer(IMG_L7,visParams57,'Landsat 7');
-    Map.addLayer(IMG_L8,visParams08,'Landsat 8');
+	var area = areaImage.reduceRegion({
+	  reducer: ee.Reducer.sum(),
+	  geometry: Block.geometry(),
+	  scale: 500,
+	  maxPixels: 5e10
+	  });
+
+	// The result of the reduceRegion() function is a dictionary with the key being the band name.
+	// We can extract the area number and convert it to square kilometers
+	var urbanAreaSqKm = ee.Number(area.get('LC_Type1')).divide(1e6);//.round()
+	print(urbanAreaSqKm);
+
+	// How do you do the same for all classes?
+	// We use a 'Grouped Reducer'
+	// https://developers.google.com/earth-engine/reducers_grouping
+	// Take the ee.Image.pixelArea() object and add the classified image as a new band
+	// This band will be used by the grouped reduced to categorize the results
+
+	var areaImage = ee.Image.pixelArea().addBands(TMPLandcover);
+	print(areaImage);
+
+	var areas = areaImage.reduceRegion({
+		  reducer: ee.Reducer.sum().group({
+		  groupField: 1,
+		  groupName: 'class',
+		}),
+		geometry: Block.geometry(),
+		scale: 500,
+		maxPixels: 1e10
+		}); 
+	print(areas);
+
+	var classAreas = ee.List(areas.get('groups'));
+	print(classAreas); // This is stored in a weird GEE way, we need to flatten it, and make sure LCs are strings, and areas are numbers
+
+	var classAreaLists = classAreas.map(function(item){           // For each item
+	  var areaDict = ee.Dictionary(item);                         // Consider every item is a dictionary
+	  var classList = ee.Number(areaDict.get('class')).format();  // Get the class value, convert to string
+	  var areaList = ee.Number(areaDict.get('sum')).divide(1e6);  // Get the area value, convert to number
+	  return ee.List([classList,areaList]);                       // Return back after packing results into a string
+	});
+	var outDict = ee.Dictionary(classAreaLists.flatten());        // Repack into dictionary
+	var outDict = outDict.set('YEAR',2020).set('AREA','Kumasi');  // Add in the information for year and area
+	print(outDict);                                               // Inspect to see areas
+
+	// Now we do this for all years
+	// We wrap the entire thing into a function we can 'map' over years
+
+	var getClassesByYear = function(year){
+	  // Get imagery
+	  var ST_DATE=ee.Date.fromYMD(year, 1, 1);                    // Start date
+	  var EN_DATE=ST_DATE.advance(1,'year');                      // End date (NOTE: How the year is advanced)
+	  var modisLandcover = ee.ImageCollection("MODIS/006/MCD12Q1")// Get MODIS Landcover
+		.filter(ee.Filter.date(ST_DATE,EN_DATE))                  // ...filter by start and end dates
+		.first().select('LC_Type1')                               // ...select LC type
+		.clip(Block);                                             // ...clip to our region
+
+	  var districtAreas = Block.map(function(feature){
+		// Start calculating areas
+		var areaImage = ee.Image.pixelArea().addBands(modisLandcover);// Create PixelArea image, add LCband to it
+		var areas = areaImage.reduceRegion({                        // Sum by geometries
+		  reducer: ee.Reducer.sum().group({groupField: 1,groupName: 'class'}),
+		  geometry: feature.geometry(),
+		  scale: 500,
+		  maxPixels: 1e10
+		  }); 
+
+		// Clean up output
+		var classAreas = ee.List(areas.get('groups'));
+		var classAreaLists = classAreas.map(function(item){           // For each item
+		  var areaDict = ee.Dictionary(item);                         // Consider every item is a dictionary
+		  var classList = ee.Number(areaDict.get('class')).format();  // Get the class value, convert to string
+		  var areaList = ee.Number(areaDict.get('sum')).divide(1e6);  // Get the area value, convert to number
+		  return ee.List([classList,areaList]);                       // Return back after packing results into a string
+		  });
+		var newDict = ee.Dictionary(classAreaLists.flatten());        // Repack into dictionary
+		var areaName= feature.get('ADM2_NAME');                       // Get the name of the district
+		return ee.Feature(feature.geometry(),                         // Set the year and district name
+		newDict.set('YEAR',ee.Number(year).format('%d')).set('AREA',areaName)); 
+		});
+	  return districtAreas;                                           // Return district areas for this year
+	};
+
+	// HERE's WHERE YOU RUN IT
+	var LCyears = ee.List.sequence(2010,2020);                        // Create list of years
+	var outTable=LCyears.map(getClassesByYear);                       // Run it for the area of interest
+
+	// Flatten output
+	var districtAreasByYear = ee.FeatureCollection(outTable).flatten();
+	print(districtAreasByYear);
+
+	// Set Output Fields to ensure all LCs are represented
+	var classes = ee.List.sequence(1, 17);
+	var outputFields = ee.List(['AREA', 'YEAR']).cat(classes).getInfo();
+	// Export the results as a CSV file
+	Export.table.toDrive({
+		collection: districtAreasByYear,
+		description: 'class_area_by_district_by_year',
+		folder: 'LT',
+		fileNamePrefix: 'class_area_by_district_by_year',
+		fileFormat: 'CSV',
+		selectors: outputFields
+		});
 
 

@@ -1420,7 +1420,7 @@
 		selectors: outputFields
 		});
 
-# 08_Study_and_Compare
+# 00_Study_and_Compare
     /** DEFINING START AND END DATES FOR IMAGE SEARCH (SELECT TIME PERIODS THAT YOU WANT THE DATA FOR) **/
     // Dates are in the format YYYY-MM-DD
     var ST_DATE = 'Year-Month-Day'; // Start date

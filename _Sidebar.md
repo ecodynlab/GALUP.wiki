@@ -1,6 +1,7 @@
 # Table of Contents #
 * [Home](https://github.com/ecodynlab/GALUP/wiki)
 * [Scripts](https://github.com/ecodynlab/GALUP/wiki/Scripts)
+    * [00 Extract images and compare](https://github.com/ecodynlab/GALUP/wiki/Scripts#00_Study_and_Compare)
     * [01 Image search and display](https://github.com/ecodynlab/GALUP/wiki/Scripts#01_search_and_display)
     * [02 Image indices and environmental data](https://github.com/ecodynlab/GALUP/wiki/Scripts#02_image_indices_environmental_data)
     * [03 Time series example](https://github.com/ecodynlab/GALUP/wiki/Scripts#03_time_series_analysis_example)

@@ -1420,4 +1420,69 @@
 		selectors: outputFields
 		});
 
+# 08_exercise_0
+    /** DEFINING START AND END DATES FOR IMAGE SEARCH (SELECT TIME PERIODS THAT YOU WANT THE DATA FOR) **/
+    // Dates are in the format YYYY-MM-DD
+    var ST_DATE = 'Year-Month-Day'; // Start date
+    var EN_DATE = 'Year-Month-Day'; // End date
+
+    /** A REGION HAS ALREADY BEEN DEFINED IN THIS EXERCISE **/
+    // For other purposes, a polygon can be drawn in any interest area to get results.
+
+    /** SELECTING IMAGES LANDSAT PRODUCTS**/
+    var IMG_L5 = 'LANDSAT/LT05/C01/T1_SR'; //use for years between 1984 and 2012
+    var IMG_L7 = 'LANDSAT/LE07/C01/T1_SR'; //use for years between 1999 and 2021
+    var IMG_L8 = 'LANDSAT/LC08/C01/T2_SR'; // use for years between 2014 and 2021
+
+    // Select image product, filter by region, filter by date, filter by cloud cover
+    var IMG_L5=ee.ImageCollection(IMG_L5)
+      .filterBounds(geometry) //Filter image footprints to those that intersect rectangle
+      .filterDate(ST_DATE, EN_DATE) // Filter images to dates we require
+      .filterMetadata('CLOUD_COVER','less_than',70) // Filter images to ones with less than 70% cloud cover
+      .map(function(image){return image.clip(geometry)}) // Clip images to rectangle
+      .median() //Take the median image in the data collection
+      ;
+    print(IMG_L5); // The print statement displays the content of the collection in the console, use this to inspect what is going on
+
+    var IMG_L7=ee.ImageCollection(IMG_L7)
+      .filterBounds(geometry) //Filter image footprints to those that intersect rectangle
+      .filterDate(ST_DATE, EN_DATE) // Filter images to dates we require
+      .filterMetadata('CLOUD_COVER','less_than',70) // Filter images to ones with less than 20% cloud cover
+      .map(function(image){return image.clip(geometry)}) // Clip images to rectangle
+      .median() //Take the median of all pixel values in the image collection
+      ;
+    print(IMG_L7);
+
+    var IMG_L8=ee.ImageCollection(IMG_L8)
+      .filterBounds(geometry) //Filter image footprints to those that intersect rectangle
+      .filterDate(ST_DATE, EN_DATE) // Filter images to dates we require
+      .filterMetadata('CLOUD_COVER','less_than',70) // Filter images to ones with less than 20% cloud cover
+      .map(function(image){return image.clip(geometry)}) // Clip images to rectangle
+      .median() //Take the median of all pixel values in the image collection
+      ;
+    print(IMG_L8);
+
+    // Set up visualization parameters for showing image in map below
+    //parameters for Landsat 5 and 7
+    var visParams57 = { 
+      bands: ['B4', 'B5', 'B3'],
+      min: 100, // Value in the satellite image to translate to darkest pixel in display (0)
+      max: 3500, //Value in the satellite image to translate to brightest pixel in display (255)
+      gamma: 1.5, //gamma correction factor controls the brightness
+    };
+
+    //parameters for Landsat 8
+    var visParams08 = { 
+      bands: ['B5', 'B6', 'B4'],
+      min: 0, //Value to map to 0
+      max: 3000, //Value to map to 255
+      gamma: 1.4, //gama correction factor controls the brightness
+    };
+
+    // Display of filtered images within within the search parameters
+    Map.centerObject(geometry, 9); //Center the map at the region of interest
+    // Add image for each satellite to the map
+    Map.addLayer(IMG_L5,visParams57,'Landsat 5'); 
+    Map.addLayer(IMG_L7,visParams57,'Landsat 7');
+    Map.addLayer(IMG_L8,visParams08,'Landsat 8');
 
